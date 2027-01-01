@@ -1,0 +1,27 @@
+name: Auto Update 539 dd.js
+
+on:
+  schedule:
+    - cron: '35 12 * * *' # 台灣 20:35
+    - cron: '45 12 * * *' # 台灣 20:45
+    - cron: '0 13 * * *'  # 台灣 21:00
+    - cron: '0 14 * * *'  # 台灣 22:00
+    - cron: '0 15 * * *'  # 台灣 23:00
+  workflow_dispatch:
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Run update.js
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+        run: node update.js
