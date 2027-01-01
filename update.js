@@ -1,9 +1,11 @@
 const TARGET_URL = 'https://lotto.arclink.com.tw/Lottonocheck_m.do?type=9';
 const PILIO_URL = 'https://www.pilio.idv.tw/lto539/list.asp';
 const URL_9800 = 'http://www.9800.com.tw/';
+const SOURCE_DD_URL = 'https://88l88.github.io/lotto/dd.js';
 
 const GU_TOKEN = process.env.GU_TOKEN;
 const TARGET = { owner: '88l88', repo: 'lotto', path: 'dd.js' };
+const MIRROR = { owner: '8lll8', repo: 'lotto', path: 'dd.js' };
 const HEADERS = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' };
 
 function twTime() {
@@ -23,7 +25,7 @@ function formatDrawLog(tag, draw) {
 }
 
 async function fetchText(url, useBig5 = false) {
-  const res = await fetch(url, { headers: HEADERS });
+  const res = await fetch(url, { headers: HEADERS, cache: 'no-store' });
   if (!res.ok) throw new Error(`${url} HTTP ${res.status}`);
   if (useBig5) return new TextDecoder('big5').decode(await res.arrayBuffer());
   return await res.text();
@@ -67,6 +69,68 @@ async function getBalls(targetDate) {
   }
 }
 
+function extractDdArrayBody(jsText) {
+  const m = jsText.match(/var\s+dd\s*=\s*\[([\s\S]*?)\n\];/);
+  if (!m) throw new Error('找不到 dd = [ ... ]; 區塊');
+  return m[1];
+}
+
+async function getRepoFile(repoCfg) {
+  const apiUrl = `https://api.github.com/repos/${repoCfg.owner}/${repoCfg.repo}/contents/${repoCfg.path}`;
+  const res = await fetch(apiUrl, {
+    headers: { Authorization: `Bearer ${GU_TOKEN}`, Accept: 'application/vnd.github+json' },
+  });
+  const data = await res.json();
+  if (!res.ok || !data.content) throw new Error(`讀檔失敗 (${repoCfg.owner}/${repoCfg.repo}): ${data.message || res.status}`);
+  return {
+    apiUrl,
+    sha: data.sha,
+    content: Buffer.from(data.content, 'base64').toString('utf8'),
+  };
+}
+
+async function putRepoFile(apiUrl, sha, content, message) {
+  const res = await fetch(apiUrl, {
+    method: 'PUT',
+    headers: {
+      Authorization: `Bearer ${GU_TOKEN}`,
+      Accept: 'application/vnd.github+json',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      message,
+      content: Buffer.from(content, 'utf8').toString('base64'),
+      sha,
+    }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(`寫入失敗: ${err.message || res.status}`);
+  }
+}
+
+async function syncMirrorDdOnly(sourceContent, drawDate) {
+  const sourceBody = extractDdArrayBody(sourceContent);
+  const mirrorFile = await getRepoFile(MIRROR);
+  const mirrorMatch = mirrorFile.content.match(/(var\s+dd\s*=\s*\[)([\s\S]*?)(\n\];)/);
+  if (!mirrorMatch) throw new Error('8lll8/lotto/dd.js 找不到 dd = [ ... ];');
+
+  const nextContent =
+    mirrorFile.content.slice(0, mirrorMatch.index) +
+    mirrorMatch[1] +
+    sourceBody +
+    mirrorMatch[3] +
+    mirrorFile.content.slice(mirrorMatch.index + mirrorMatch[0].length);
+
+  if (nextContent === mirrorFile.content) {
+    console.log('8lll8 dd 陣列已是最新，略過同步');
+    return;
+  }
+
+  await putRepoFile(mirrorFile.apiUrl, mirrorFile.sha, nextContent, `sync dd array ${drawDate}`);
+  console.log('已同步 dd 陣列到 8lll8/lotto/dd.js（保留 Nday）');
+}
+
 async function main() {
   if (!GU_TOKEN) throw new Error('缺少 GU_TOKEN');
 
@@ -84,14 +148,8 @@ async function main() {
     return;
   }
 
-  const apiUrl = `https://api.github.com/repos/${TARGET.owner}/${TARGET.repo}/contents/${TARGET.path}`;
-  const getRes = await fetch(apiUrl, {
-    headers: { Authorization: `Bearer ${GU_TOKEN}`, Accept: 'application/vnd.github+json' },
-  });
-  const fileData = await getRes.json();
-  if (!getRes.ok || !fileData.content) throw new Error(`讀檔失敗: ${fileData.message || getRes.status}`);
-
-  let content = Buffer.from(fileData.content, 'base64').toString('utf8');
+  const targetFile = await getRepoFile(TARGET);
+  let content = targetFile.content;
   const newRow = `['${draw.date}',[${draw.balls.map((b) => `'${b}'`).join(',')}]]`;
   const alreadyHasRow = new RegExp(`(^|\\r?\\n)\\[\\s*['"]${draw.date}['"]\\s*,`).test(content);
 
@@ -112,29 +170,24 @@ async function main() {
     }
   }
 
-  if (!changed) {
-    console.log('已經是最新，不用寫入');
-    return;
+  if (changed) {
+    await putRepoFile(targetFile.apiUrl, targetFile.sha, content, `update dd.js ${draw.date}`);
+    console.log('寫入成功:', draw.date, 'Nday=', nday);
+  } else {
+    console.log('88l88 已經是最新，不用寫入');
   }
 
-  const putRes = await fetch(apiUrl, {
-    method: 'PUT',
-    headers: {
-      Authorization: `Bearer ${GU_TOKEN}`,
-      Accept: 'application/vnd.github+json',
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      message: `update dd.js ${draw.date}`,
-      content: Buffer.from(content, 'utf8').toString('base64'),
-      sha: fileData.sha,
-    }),
-  });
-  if (!putRes.ok) {
-    const err = await putRes.json().catch(() => ({}));
-    throw new Error(`寫入失敗: ${err.message || putRes.status}`);
+  let sourceForMirror = content;
+  try {
+    const pagesText = await fetchText(SOURCE_DD_URL);
+    if (/var\s+dd\s*=\s*\[/.test(pagesText)) {
+      sourceForMirror = pagesText;
+    }
+  } catch (e) {
+    console.log('讀取 Pages dd.js 失敗，改用剛更新的 88l88 內容同步:', e.message);
   }
-  console.log('寫入成功:', draw.date, 'Nday=', nday);
+
+  await syncMirrorDdOnly(sourceForMirror, draw.date);
 }
 
 main().catch((e) => {
