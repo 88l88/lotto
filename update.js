@@ -159,11 +159,6 @@ async function main() {
   console.log(`Nday=${nday || '(空)'}`);
 
   let draw = await getDraw();
-  if (draw && nday && draw.date !== nday) {
-    console.log(`getDraw 抓到 ${draw.date}，與 Nday ${nday} 不符，改試 getBalls`);
-    draw = null;
-  }
-
   if (!draw && nday) {
     draw = await getBalls(nday);
   }
@@ -175,8 +170,3 @@ async function main() {
 
   await syncDdJs(nday, draw);
 }
-
-main().catch((err) => {
-  console.error(err.message);
-  process.exit(1);
-});
