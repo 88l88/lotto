@@ -109,26 +109,18 @@ async function putRepoFile(apiUrl, sha, content, message) {
   }
 }
 
-async function syncMirrorDdOnly(sourceContent, drawDate) {
-  const sourceBody = extractDdArrayBody(sourceContent);
+async function syncMirrorDdOnly(sourceContent, draw) {
   const mirrorFile = await getRepoFile(MIRROR);
-  const mirrorMatch = mirrorFile.content.match(/(var\s+dd\s*=\s*\[)([\s\S]*?)(\n\];)/);
-  if (!mirrorMatch) throw new Error('8lll8/lotto/dd.js 找不到 dd = [ ... ];');
+  const entry = `dd.unshift(['${draw.date}',[${draw.balls.map((b) => `'${b}'`).join(',')}]]);`;
 
-  const nextContent =
-    mirrorFile.content.slice(0, mirrorMatch.index) +
-    mirrorMatch[1] +
-    sourceBody +
-    mirrorMatch[3] +
-    mirrorFile.content.slice(mirrorMatch.index + mirrorMatch[0].length);
-
-  if (nextContent === mirrorFile.content) {
-    console.log('8lll8 dd 陣列已是最新，略過同步');
+  if (mirrorFile.content.includes(entry)) {
+    console.log('8lll8 已存在此 unshift 紀錄，略過同步');
     return;
   }
 
-  await putRepoFile(mirrorFile.apiUrl, mirrorFile.sha, nextContent, `sync dd array ${drawDate}`);
-  console.log('已同步 dd 陣列到 8lll8/lotto/dd.js（保留 Nday）');
+  const nextContent = `${mirrorFile.content.trimEnd()}\n${entry}\n`;
+  await putRepoFile(mirrorFile.apiUrl, mirrorFile.sha, nextContent, `unshift ${draw.date}`);
+  console.log('已插入 dd.unshift 到 8lll8/lotto/dd.js（保留 Nday）');
 }
 
 async function main() {
