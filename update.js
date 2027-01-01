@@ -2,7 +2,7 @@ const TARGET_URL = 'https://lotto.arclink.com.tw/Lottonocheck_m.do?type=9';
 const PILIO_URL = 'https://www.pilio.idv.tw/lto539/list.asp';
 const URL_9800 = 'http://www.9800.com.tw/';
 
-const GH_TOKEN = process.env.GH_TOKEN;
+const GU_TOKEN = process.env.GU_TOKEN;
 const TARGET = {
   owner: '88l88',
   repo: 'lotto',
@@ -114,7 +114,7 @@ async function syncDdJs(targetDate, drawResult) {
   const apiUrl = `https://api.github.com/repos/${TARGET.owner}/${TARGET.repo}/contents/${TARGET.path}`;
   const getRes = await fetch(apiUrl, {
     headers: {
-      Authorization: `Bearer ${GH_TOKEN}`,
+      Authorization: `Bearer ${GU_TOKEN}`,
       Accept: 'application/vnd.github+json',
     },
   });
@@ -133,7 +133,7 @@ async function syncDdJs(targetDate, drawResult) {
   const putRes = await fetch(apiUrl, {
     method: 'PUT',
     headers: {
-      Authorization: `Bearer ${GH_TOKEN}`,
+      Authorization: `Bearer ${GU_TOKEN}`,
       Accept: 'application/vnd.github+json',
       'Content-Type': 'application/json',
     },
@@ -153,7 +153,7 @@ async function syncDdJs(targetDate, drawResult) {
 }
 
 async function main() {
-  if (!GH_TOKEN) throw new Error('缺少 GH_TOKEN');
+  if (!GU_TOKEN) throw new Error('缺少 GU_TOKEN');
 
   const nday = await getNday();
   console.log(`Nday=${nday || '(空)'}`);
