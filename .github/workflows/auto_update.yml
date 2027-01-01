@@ -23,5 +23,5 @@ jobs:
 
       - name: Run update.js
         env:
-          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+          GU_TOKEN: ${{ secrets.GU_TOKEN }}
         run: node update.js
