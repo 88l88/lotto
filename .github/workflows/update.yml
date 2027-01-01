@@ -1,0 +1,31 @@
+name: Auto Update 539 dd.js
+
+on:
+  schedule:
+    # 台灣時間 (UTC+8) 對應 UTC 時間 (-8小時)：
+    # 20:30 -> 12:30 UTC
+    # 20:35 -> 12:35 UTC
+    # 20:45 -> 12:45 UTC
+    # 21:00 -> 13:00 UTC
+    # 22:00 -> 14:00 UTC
+    # 23:00 -> 15:00 UTC
+    - cron: '30,35,45 12 * * 1-6'
+    - cron: '0 13,14,15 * * 1-6'
+  workflow_dispatch: # 保留手動執行按鈕
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Run update script
+        env:
+          GH_SYNC_TOKEN: ${{ secrets.GH_SYNC_TOKEN }}
+        run: node update.js
