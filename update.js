@@ -6,6 +6,22 @@ const GU_TOKEN = process.env.GU_TOKEN;
 const TARGET = { owner: '88l88', repo: 'lotto', path: 'dd.js' };
 const HEADERS = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' };
 
+function twTime() {
+  return new Date().toLocaleTimeString('zh-TW', {
+    timeZone: 'Asia/Taipei',
+    hour12: false,
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
+}
+
+function formatDrawLog(tag, draw) {
+  if (!draw) return `${tag}${twTime()}null`;
+  const ballsStr = draw.balls.map((b) => `'${b}'`).join(',');
+  return `${tag}${twTime()}['${draw.date}',[${ballsStr}]]`;
+}
+
 async function fetchText(url, useBig5 = false) {
   const res = await fetch(url, { headers: HEADERS });
   if (!res.ok) throw new Error(`${url} HTTP ${res.status}`);
@@ -55,10 +71,14 @@ async function main() {
   if (!GU_TOKEN) throw new Error('缺少 GU_TOKEN');
 
   const nday = await getNday();
+  let sourceTag = 'draw';
   let draw = await getDraw();
-  if (!draw && nday) draw = await getBalls(nday);
+  if (!draw && nday) {
+    sourceTag = 'balls';
+    draw = await getBalls(nday);
+  }
 
-  console.log('nday=', nday, 'draw=', JSON.stringify(draw));
+  console.log(`nday=${nday} ${formatDrawLog(sourceTag, draw)}`);
   if (!draw) {
     console.log('抓不到開獎號碼，本次不更新');
     return;
