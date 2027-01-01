@@ -186,8 +186,7 @@ async function main() {
   } catch (e) {
     console.log('讀取 Pages dd.js 失敗，改用剛更新的 88l88 內容同步:', e.message);
   }
-
-  await syncMirrorDdOnly(sourceForMirror, draw.date);
+  await syncMirrorDdOnly(sourceForMirror, draw);
 }
 
 main().catch((e) => {
