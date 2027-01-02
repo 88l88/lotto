@@ -1,4 +1,4 @@
-name: Auto Update lotto dd.js
+name: Auto Update lotto
 
 on:
   schedule:
@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Run dd.js
+      - name: Run update.js
         env:
           GU_TOKEN: ${{ secrets.GU_TOKEN }}
-        run: node dd.js
+        run: node update.js
