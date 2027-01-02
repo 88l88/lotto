@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Run update.js
+      - name: Run dd.js
         env:
           GU_TOKEN: ${{ secrets.GU_TOKEN }}
-        run: node update.js
+        run: node dd.js
